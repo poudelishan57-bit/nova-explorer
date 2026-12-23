@@ -27,6 +27,11 @@ jobs:
       - name: Install Rust (stable, MSVC)
         uses: dtolnay/rust-toolchain@stable
 
+      # Puts rc.exe (and the MSVC toolchain) on PATH so build.rs can embed
+      # the icon/version/manifest resources into the executable.
+      - name: MSVC developer command prompt
+        uses: ilammy/msvc-dev-cmd@v1
+
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
 
@@ -56,8 +61,9 @@ jobs:
           name: nova-explorer-windows
           path: dist/*
 
-  # Optional: build the NSIS installer with the makensis action.
-  # Kept separate so the core build stays green while this is validated.
+  # Builds the NSIS installer from the artifact produced by the windows job.
+  # nova.nsi expects NOVA-Explorer.exe one level below the script (repo
+  # root), so the artifact is staged there before makensis runs.
   installer:
     needs: windows
     runs-on: windows-latest
@@ -67,6 +73,9 @@ jobs:
         with:
           name: nova-explorer-windows
           path: dist
+      - name: Stage exe where nova.nsi expects it
+        shell: pwsh
+        run: Copy-Item dist/NOVA-Explorer.exe .
       - name: Build installer
         uses: nsis-community/nsis-action@v1
         with:
@@ -74,4 +83,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: nova-explorer-installer
-          path: "*.exe"
+          path: installer/NOVA-Explorer-Setup.exe
