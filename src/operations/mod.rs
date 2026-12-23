@@ -338,7 +338,7 @@ pub fn trash_paths_windows(paths: &[PathBuf]) -> io::Result<usize> {
     const FOF_SILENT: u16 = 0x0004;
 
     #[link(name = "shell32")]
-    extern "system" {
+    unsafe extern "system" {
         fn SHFileOperationW(op: *mut ShFileOpStructW) -> i32;
     }
 
