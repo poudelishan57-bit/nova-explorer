@@ -1,0 +1,77 @@
+# Prepared for Phase 8 — not executed in the release sandbox.
+# Builds the Windows release on a real Windows runner and uploads the
+# artifacts (NOVA-Explorer.exe, installer, portable zip, checksums) as
+# workflow artifacts. Trigger manually (workflow_dispatch) or on tags.
+#
+# NOTE: this workflow has been written and linted locally but has NOT
+# been run; treat its first execution as a validation run.
+
+name: windows-release
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write # needed only if you later add a softprops/release step
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust (stable, MSVC)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build release
+        run: cargo build --release --locked
+
+      - name: Unit & integration tests
+        run: cargo test --release --locked
+
+      - name: Package (exe + portable zip + checksums)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item target/release/nova-explorer.exe dist/NOVA-Explorer.exe
+          Copy-Item LICENSE, README.md, CHANGELOG.md dist/
+          # Portable marker is NOT included: users drop it next to the exe
+          # themselves if they want portable mode (see README).
+          Compress-Archive -Path dist/* -DestinationPath dist/NOVA-Explorer-Portable.zip -Force
+          Get-FileHash dist/NOVA-Explorer.exe -Algorithm SHA256 |
+            ForEach-Object { "$($_.Hash.ToLower())  NOVA-Explorer.exe" } |
+            Set-Content dist/SHA256SUMS.txt
+          Get-Content dist/SHA256SUMS.txt
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: nova-explorer-windows
+          path: dist/*
+
+  # Optional: build the NSIS installer with the makensis action.
+  # Kept separate so the core build stays green while this is validated.
+  installer:
+    needs: windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: nova-explorer-windows
+          path: dist
+      - name: Build installer
+        uses: nsis-community/nsis-action@v1
+        with:
+          script: installer/nova.nsi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nova-explorer-installer
+          path: "*.exe"

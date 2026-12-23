@@ -1,0 +1,55 @@
+[package]
+name = "nova-explorer"
+version = "1.0.0"
+edition = "2024"
+description = "NOVA Explorer — a fast, modern file manager built with Rust and GPUI"
+license = "MIT"
+readme = "README.md"
+
+[dependencies]
+# GPUI is Zed's GPU-accelerated UI framework (Apache-2.0).
+# gpui provides the UI types; gpui_platform selects the native OS backend.
+# The wayland/x11/font-kit features are inert on Windows (the Windows backend
+# uses Win32 + DirectWrite with no extra features required).
+gpui = "0.3.0"
+gpui_platform = { version = "0.3.0", features = ["font-kit", "wayland", "x11"] }
+anyhow = "1.0"
+log = "0.4"
+env_logger = "0.11"
+unicode-segmentation = "1.12"
+# Local-time formatting for the "Date modified" column (no other features).
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+zip = { version = "9.10.0", default-features = false, features = ["deflate"] }
+
+[profile.dev]
+# GPUI pulls in a large dependency tree; modest opt-level keeps the UI
+# responsive during development without slowing builds much.
+opt-level = 1
+
+# GPUI alone is the largest crate to codegen; with debuginfo=2 it exceeds
+# the memory of this small build sandbox. Debug symbols for the dependency
+# are dropped (our own crate keeps them) — backtraces still show our frames.
+[profile.dev.package.gpui]
+debug = false
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true
+
+# Per-package tuning: our application code stays fully optimized, while
+# dependency glue is compiled with lighter optimization. This keeps peak
+# rustc/LLVM memory low enough for small CI sandboxes (the `windows`
+# mega-crate is mostly generated FFI bindings — see DEVELOPMENT.md
+# Phase 8) without meaningfully affecting runtime performance.
+[profile.release.package."*"]
+opt-level = 1
+[profile.release.package."windows"]
+opt-level = 0
+[profile.release.package."windows-sys"]
+opt-level = 0
+[profile.release.package."windows-targets"]
+opt-level = 0
+[profile.release.package."windows-link"]
+opt-level = 0
