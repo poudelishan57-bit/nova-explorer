@@ -1,3 +1,6 @@
 /target
 *.log
 .DS_Store
+/dist/
+/NOVA-Explorer*.exe
+/installer/NOVA-Explorer-Setup.exe
