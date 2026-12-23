@@ -30,6 +30,8 @@ fn main() {
     let mut compiled = false;
 
     if target_env == "msvc" {
+        // Use the manifest already embedded in assets/nova.rc.
+        println!("cargo:rustc-link-arg=/MANIFEST:NO");
         // Microsoft resource compiler: produces a .res that link.exe accepts.
         let res = out.join("nova-res.res");
         let candidates = [
